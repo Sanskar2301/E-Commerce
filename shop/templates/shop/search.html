@@ -1,0 +1,153 @@
+{% extends 'shop/basic.html' %}
+{% block title%}Search Results{% endblock %}
+{% block body %}
+
+<div class="container my-4">
+    <h2 class="my-4">Search Results for "{{ query }}"</h2>
+    
+    {% if products %}
+        <div class="row">
+            {% for product in products %}
+            <div class="col-md-3 mb-4">
+                <div class="card h-100">
+                    <img src="/media/{{product.image}}" class="card-img-top" alt="{{product.product_name}}" style="max-height: 200px; object-fit: contain;">
+                    <div class="card-body">
+                        <h5 class="card-title">{{product.product_name}}</h5>
+                        <p class="card-text">{{product.desc|slice:"0:50"}}...</p>
+                        <p class="price">₹{{product.price}}</p>
+                        <div class="d-flex mt-2 gap-2">
+                            <div id="divpr{{product.id}}">
+                                <button id="pr{{product.id}}" class="btn btn-primary cart">Add to Cart</button>
+                            </div>
+                            <a href="/shop/products/{{product.id}}">
+                                <button id="qv{{product.id}}" class="btn btn-primary">QuickView</button>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="alert alert-info">
+            {% if query %}
+                No products found matching your search criteria.
+            {% else %}
+                Please enter a search term to find products.
+            {% endif %}
+        </div>
+        
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block js %}
+<script>
+// Include your cart JavaScript here (same as on your index page)
+// This ensures the "Add to Cart" functionality works on the search results page
+
+let cart = {};
+
+// Load cart from localStorage
+function loadCart() {
+    if (localStorage.getItem('cart') !== null) {
+        cart = JSON.parse(localStorage.getItem('cart'));
+    }
+    displayCart();
+}
+
+// Save cart to localStorage
+function saveCart() {
+    localStorage.setItem('cart', JSON.stringify(cart));
+}
+
+// Display cart items and update UI
+function displayCart() {
+    let sum = 0;
+    
+    // Update each product's display
+    for (let productId in cart) {
+        sum += cart[productId].quantity;
+        
+        // Find the product's div
+        let divElement = document.getElementById('divpr' + productId.substring(2));
+        if (divElement) {
+            if (cart[productId].quantity > 0) {
+                // Show quantity controls
+                divElement.innerHTML = `
+                    <div class="quantity-controls">
+                        <button class="btn btn-sm btn-primary minus" data-product="${productId}">-</button>
+                        <span class="mx-2">${cart[productId].quantity}</span>
+                        <button class="btn btn-sm btn-primary plus" data-product="${productId}">+</button>
+                    </div>
+                `;
+            } else {
+                // Show add to cart button
+                divElement.innerHTML = `<button id="${productId}" class="btn btn-primary cart">Add to Cart</button>`;
+            }
+        }
+    }
+    
+    // Update cart count in navbar
+    document.getElementById('cart').innerHTML = sum;
+}
+
+// Add item to cart
+function addToCart(productId, productName, price) {
+    if (cart[productId]) {
+        cart[productId].quantity += 1;
+    } else {
+        cart[productId] = {
+            name: productName,
+            quantity: 1,
+            price: price
+        };
+    }
+    saveCart();
+    displayCart();
+}
+
+// Remove item from cart
+function removeFromCart(productId) {
+    if (cart[productId]) {
+        cart[productId].quantity -= 1;
+        if (cart[productId].quantity <= 0) {
+            delete cart[productId];
+        }
+        saveCart();
+        displayCart();
+    }
+}
+
+// Event delegation for all cart buttons
+$(document).on('click', '.btn', function(e) {
+    // Add to cart button
+    if ($(this).hasClass('cart')) {
+        const productId = this.id;
+        const productName = $(this).closest('.card-body').find('.card-title').text();
+        const priceText = $(this).closest('.card-body').find('.price').text();
+        const price = parseFloat(priceText.replace('₹', '')) || 0;
+        
+        addToCart(productId, productName, price);
+    }
+    
+    // Plus button
+    if ($(this).hasClass('plus')) {
+        const productId = $(this).data('product');
+        addToCart(productId, cart[productId].name, cart[productId].price);
+    }
+    
+    // Minus button
+    if ($(this).hasClass('minus')) {
+        const productId = $(this).data('product');
+        removeFromCart(productId);
+    }
+});
+
+// Initialize cart on page load
+$(document).ready(function() {
+    loadCart();
+});
+</script>
+{% endblock %}
